@@ -107,6 +107,17 @@ function getHomePage(isConnected) {
                 font-size: 0.78rem;
                 color: #64748b;
             }
+            a:link {
+                text-decoration: none;
+                font-size: 0.78rem;
+                color: #64748b;
+            }
+
+            a:visited {
+                text-decoration: none;
+                font-size: 0.78rem;
+                color: #64748b;
+            }
         </style>
     </head>
     <body>
@@ -118,7 +129,7 @@ function getHomePage(isConnected) {
             <div class="status-badge">
                 <span class="dot"></span>
                 <span>${statusText}</span>
-            </div>
+            </div><br>
 
             <a href="https://wa.me/94723051652" target="_blank" class="btn">💬 Chat on WhatsApp</a>
 
