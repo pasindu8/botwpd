@@ -140,4 +140,4 @@ function getHomePage(isConnected) {
     `
 }
 
-module.exports = getHomePage
+export default getHomePage

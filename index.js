@@ -1,14 +1,13 @@
-const express = require('express')
-const qrcode = require('qrcode-terminal')
-const {
-    makeWASocket,
+import express from 'express'
+import qrcode from 'qrcode-terminal'
+import makeWASocket, {
     useMultiFileAuthState,
     fetchLatestBaileysVersion,
     DisconnectReason
-} = require('@whiskeysockets/baileys')
+} from '@whiskeysockets/baileys'
 
 // ✅ වෙනම හදපු homePage.js file එක link කිරීම
-const getHomePage = require('./homePage')
+import getHomePage from './homePage.js'
 
 const app = express()
 const PORT = process.env.PORT || 3000
@@ -16,10 +15,6 @@ const PORT = process.env.PORT || 3000
 // ⏱️ Cooldown කාලය (පැය 1ක්) - එකම කෙනාට spam වෙන එක නවත්තන්න
 const COOLDOWN_MS = 60 * 60 * 1000
 const repliedUsers = new Map()
-
-// ✅ JSON සහ සාමාන්‍ය Text විදිහට එන Body දෙකම කියවන්න පුළුවන් විදිහට
-app.use(express.json())
-app.use(express.text({ type: '*/*' }))
 
 let sock
 let isConnected = false
@@ -91,6 +86,8 @@ async function startSock() {
         if (type !== 'notify') return
 
         const msg = messages[0]
+        if (!msg?.key) return
+
         const remoteJid = msg.key.remoteJid
 
         if (
@@ -137,38 +134,24 @@ async function startSock() {
 // 🟢 Start bot
 startSock()
 
-// ✅ API to send messages (කලින් විදිහටම API Key නැතුව වැඩ කරනවා)
-app.post('/send-message', async (req, res) => {
+// ✅ API to send messages (Content-Type header එක නැතුව ආවත් JSON parse කරගන්නවා)
+app.post('/send-message', express.json({ type: () => true }), async (req, res) => {
     if (!isConnected || !sock) {
         return res.status(503).json({ status: 'error', message: 'WhatsApp is not connected yet' })
     }
 
-    // Header එකේ Content-Type නැතුව ආවත් JSON parse කරගන්නවා
-    let body = req.body || {}
-    if (typeof body === 'string') {
-        try {
-            body = JSON.parse(body)
-        } catch (e) {
-            body = {}
-        }
-    }
+    const { number, message } = req.body || {}
 
-    const { number, message } = body
     if (!number || !message) {
         return res.status(400).json({ status: 'error', message: 'Missing number or message' })
     }
 
     try {
         const jid = formatPhoneNumber(number)
-
-        const [exists] = await sock.onWhatsApp(jid)
-        if (!exists?.exists) {
-            return res.status(404).json({ status: 'error', message: 'Number is not registered on WhatsApp' })
-        }
-
         await sock.sendMessage(jid, { text: message })
         res.json({ status: 'success', to: jid, message })
     } catch (err) {
+        console.error('❌ Send message error:', err)
         res.status(500).json({ status: 'error', error: err.message })
     }
 })
