@@ -120,15 +120,9 @@ function getHomePage(isConnected) {
                 <span>${statusText}</span>
             </div>
 
-            <div class="info-box">
-                <div><strong>Endpoint:</strong> <code>POST /send-message</code></div>
-                <div><strong>Auth Header:</strong> <code>x-api-key</code></div>
-                <div><strong>Bot Number:</strong> 0723051652</div>
-            </div>
-
             <a href="https://wa.me/94723051652" target="_blank" class="btn">💬 Chat on WhatsApp</a>
 
-            <footer>Powered by Baileys & Express.js</footer>
+            <footer>Powered by <a href="https://dulshanlabs.me" target="_blank">Dulshan Labs</a></footer>
         </div>
     </body>
     </html>
