@@ -13,14 +13,13 @@ const getHomePage = require('./homePage')
 const app = express()
 const PORT = process.env.PORT || 3000
 
-// 🔐 API Key එක (කැමති රහස් පදයක් දාන්න)
-const API_KEY = process.env.API_KEY || 'PDBOT_SECRET_123'
-
-// ⏱️ Cooldown කාලය (පැය 1ක් = 3600000 ms) - එකම කෙනාට spam වෙන එක නවත්තන්න
+// ⏱️ Cooldown කාලය (පැය 1ක්) - එකම කෙනාට spam වෙන එක නවත්තන්න
 const COOLDOWN_MS = 60 * 60 * 1000
 const repliedUsers = new Map()
 
+// ✅ JSON සහ සාමාන්‍ය Text විදිහට එන Body දෙකම කියවන්න පුළුවන් විදිහට
 app.use(express.json())
+app.use(express.text({ type: '*/*' }))
 
 let sock
 let isConnected = false
@@ -32,17 +31,17 @@ app.get('/', (req, res) => {
 
 // 📞 Sri Lankan Phone Number එක නිවැරදිව Format කරන function එක
 function formatPhoneNumber(number) {
-    let cleaned = number.toString().replace(/\D/g, '') // අංක නොවන දේවල් අයින් කරනවා
+    let cleaned = number.toString().replace(/\D/g, '')
     if (cleaned.startsWith('0')) {
-        cleaned = '94' + cleaned.slice(1) // 072... -> 9472...
+        cleaned = '94' + cleaned.slice(1)
     }
     return `${cleaned}@s.whatsapp.net`
 }
 
-// ⏳ Typing indicator එකත් එක්ක පොඩි delay එකක් දීලා මැසේජ් යවන function එක
+// ⏳ Typing indicator එකත් එක්ක මැසේජ් යවන function එක
 async function sendWithTyping(jid, text) {
     await sock.sendPresenceUpdate('composing', jid)
-    await new Promise((resolve) => setTimeout(resolve, 1500)) // තත්පර 1.5ක් typing පෙන්නනවා
+    await new Promise((resolve) => setTimeout(resolve, 1500))
     await sock.sendMessage(jid, { text })
     await sock.sendPresenceUpdate('paused', jid)
 }
@@ -54,7 +53,9 @@ async function startSock() {
     sock = makeWASocket({
         version,
         auth: state,
-        browser: ['Ubuntu', 'Chrome', '22.04.4']
+        browser: ['Ubuntu', 'Chrome', '22.04.4'],
+        syncFullHistory: false,
+        defaultQueryTimeoutMs: undefined
     })
 
     sock.ev.on('creds.update', saveCreds)
@@ -87,12 +88,11 @@ async function startSock() {
 
     // ✅ Auto-reply to incoming messages (Groups & Status skip කරලා)
     sock.ev.on('messages.upsert', async ({ messages, type }) => {
-        if (type !== 'notify') return // පරණ sync වෙන මැසේජ් skip කරනවා
+        if (type !== 'notify') return
 
         const msg = messages[0]
         const remoteJid = msg.key.remoteJid
 
-        // තමන්ගේ මැසේජ්, Groups (@g.us), සහ Status (status@broadcast) skip කරනවා
         if (
             msg.key.fromMe ||
             !msg.message ||
@@ -137,20 +137,23 @@ async function startSock() {
 // 🟢 Start bot
 startSock()
 
-// ✅ API to send messages via Postman (API Key ආරක්ෂාව එක්ක)
+// ✅ API to send messages (කලින් විදිහටම API Key නැතුව වැඩ කරනවා)
 app.post('/send-message', async (req, res) => {
-    // 1. API Key check කිරීම
-    const userApiKey = req.headers['x-api-key']
-    if (userApiKey !== API_KEY) {
-        return res.status(401).json({ status: 'error', message: 'Unauthorized: Invalid API Key' })
-    }
-
-    // 2. Bot connect වෙලාද බැලීම
     if (!isConnected || !sock) {
         return res.status(503).json({ status: 'error', message: 'WhatsApp is not connected yet' })
     }
 
-    const { number, message } = req.body
+    // Header එකේ Content-Type නැතුව ආවත් JSON parse කරගන්නවා
+    let body = req.body || {}
+    if (typeof body === 'string') {
+        try {
+            body = JSON.parse(body)
+        } catch (e) {
+            body = {}
+        }
+    }
+
+    const { number, message } = body
     if (!number || !message) {
         return res.status(400).json({ status: 'error', message: 'Missing number or message' })
     }
@@ -158,7 +161,6 @@ app.post('/send-message', async (req, res) => {
     try {
         const jid = formatPhoneNumber(number)
 
-        // 3. ඒ number එකේ WhatsApp තියෙනවද බැලීම
         const [exists] = await sock.onWhatsApp(jid)
         if (!exists?.exists) {
             return res.status(404).json({ status: 'error', message: 'Number is not registered on WhatsApp' })
